@@ -143,6 +143,13 @@ export class AuthService {
     };
   }
 
+  async deleteAccount(userId: string) {
+    await this.usersService.remove(userId);
+    return {
+      message: 'Your account has been permanently deleted.',
+    };
+  }
+
   private generateToken(user: any) {
     const payload = { 
       email: user.email, 

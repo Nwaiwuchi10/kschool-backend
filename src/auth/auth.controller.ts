@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, HttpCode, HttpStatus, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, HttpCode, HttpStatus, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AuthService } from './auth.service';
@@ -88,5 +88,15 @@ export class AuthController {
   updateProfile(@Req() req: any, @Body() updateDto: any) {
     const userId = req.user?.id || req.user?._id;
     return this.authService.updateProfile(userId, updateDto);
+  }
+
+  @Delete('account')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Permanently delete the currently authenticated user account' })
+  @ApiResponse({ status: 200, description: 'Account deleted successfully' })
+  deleteAccount(@Req() req: any) {
+    const userId = req.user?.id || req.user?._id;
+    return this.authService.deleteAccount(userId);
   }
 }
