@@ -103,14 +103,14 @@ export class SubscriptionsService {
 
     // 3. Fallback general subscription plan only if Admin has not created any plan in DB yet
     const fallback = new this.packageModel({
-      name: 'Annual Learning Subscription Plan',
+      name: 'Annual All-Classes Learning Plan',
       academicSession: '2026/2027',
       price: 25000,
       features: [
-        'Full access to all curriculum subjects for your selected class (1 Year)',
+        'Full access to ALL classes, curriculum subjects, and lessons (1 Year)',
+        'Switch freely between Primary, JSS, and SS classes anytime',
         'Interactive lessons, audio narration, and practice quizzes',
-        'Progress tracking throughout the academic year',
-        'New learning content as it is released',
+        'Annual renewal with continuous progress tracking',
       ],
     });
     return fallback.save();
@@ -260,24 +260,11 @@ export class SubscriptionsService {
     return activeSubs;
   }
 
-  async getUserActiveSubscription(userId: string, classLevel?: string): Promise<UserSubscription | null> {
+  async getUserActiveSubscription(userId: string, _classLevel?: string): Promise<UserSubscription | null> {
     const activeSubs = await this.getUserActiveSubscriptions(userId);
     if (activeSubs.length === 0) return null;
 
-    const user = await this.userModel.findById(userId).exec();
-    const targetClass = (classLevel || user?.class || '').trim();
-
-    if (targetClass) {
-      const matchedForClass = activeSubs.find((sub) =>
-        this.doesSubscriptionMatchClass(sub, targetClass),
-      );
-      if (matchedForClass) {
-        return matchedForClass;
-      }
-      // If a specific class exists on the user or query, subscription must match that class
-      return null;
-    }
-
+    // One annual payment grants access to ALL classes, subjects, and lessons for 1 full year (+ 7-day grace)
     return activeSubs[0] || null;
   }
 

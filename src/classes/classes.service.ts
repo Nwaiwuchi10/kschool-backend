@@ -110,44 +110,29 @@ export class ClassesService {
       .populate('package')
       .exec();
 
-    const paidClassesSet = new Set<string>();
-    for (const sub of activeSubs) {
-      let cLevel = (sub as any).classLevel || '';
-      if (!cLevel && typeof sub.package === 'object' && (sub.package as any)?.name) {
-        const match = (sub.package as any).name.match(/(Primary\s+[1-6]|JSS\s+[1-3]|SSS\s+[1-3]|SS\s+[1-3])/i);
-        if (match) cLevel = match[0];
-      }
-      if (cLevel) {
-        paidClassesSet.add(cLevel.trim());
-      }
-    }
-
-    const paidClasses = Array.from(paidClassesSet);
+    const hasActiveSubscription = activeSubs.length > 0;
+    const latestActiveSub = activeSubs[0] || null;
     const currentSelected = user.class || null;
-    const normSelected = this.normalizeClassName(currentSelected || '');
 
-    // Check if the currently selected class has an active subscription
-    const matchingSub = activeSubs.find((sub: any) => {
-      let cLevel = sub.classLevel || '';
-      if (!cLevel && typeof sub.package === 'object' && sub.package?.name) {
-        const match = sub.package.name.match(/(Primary\s+[1-6]|JSS\s+[1-3]|SSS\s+[1-3]|SS\s+[1-3])/i);
-        if (match) cLevel = match[0];
-      }
-      return cLevel && this.normalizeClassName(cLevel) === normSelected;
-    });
-
-    const paidClass = matchingSub
-      ? ((matchingSub as any).classLevel || currentSelected)
-      : (paidClasses[0] || null);
+    // One annual payment grants access to ALL classes for the entire 1-year subscription period
+    let paidClasses: string[] = [];
+    if (hasActiveSubscription) {
+      const allClasses = await this.classModel.find({ isActive: true }).sort({ order: 1 }).lean().exec();
+      paidClasses =
+        allClasses.length > 0
+          ? allClasses.map((c: any) => c.name)
+          : ['All Classes'];
+    }
 
     return {
       selectedClass: currentSelected,
-      paidClass,
+      paidClass: hasActiveSubscription ? (currentSelected || 'All Classes') : null,
       paidClasses,
-      isCurrentClassSubscribed: !!matchingSub,
-      // Students can select and make payment for another class; each subscription is attached to its class
+      hasActiveSubscription,
+      allClassesUnlocked: hasActiveSubscription,
+      isCurrentClassSubscribed: hasActiveSubscription,
       isClassLocked: false,
-      activeSubscription: matchingSub || null,
+      activeSubscription: latestActiveSub,
     };
   }
 
