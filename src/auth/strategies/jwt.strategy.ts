@@ -18,6 +18,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
+    if (payload?.role === 'affiliate') {
+      return {
+        id: payload.sub,
+        _id: payload.sub,
+        email: payload.email,
+        role: 'affiliate',
+        affiliateId: payload.affiliateId,
+      };
+    }
     const user = await this.usersService.findOne(payload.sub);
     if (!user) {
       throw new UnauthorizedException();

@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException, ConflictException, NotFoundException
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
 import { MailService } from '../mail/mail.service';
+import { AffiliatesService } from '../affiliates/affiliates.service';
 import { CreateUserDto } from '../users/dto/user.dto';
 import { LoginDto } from './dto/login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -16,6 +17,7 @@ export class AuthService {
     private usersService: UsersService,
     private jwtService: JwtService,
     private mailService: MailService,
+    private affiliatesService: AffiliatesService,
   ) {}
 
   async register(createUserDto: CreateUserDto) {
@@ -25,6 +27,13 @@ export class AuthService {
     }
 
     const user = await this.usersService.create(createUserDto);
+
+    // Track optional affiliate referral code attribution
+    if (createUserDto.referralCode?.trim()) {
+      await this.affiliatesService
+        .recordStudentRegistrationReferral(user, createUserDto.referralCode)
+        .catch((e) => console.error('Affiliate referral attribution error', e));
+    }
     
     // Fire and forget welcome email
     this.mailService.sendWelcomeEmail?.(user)?.catch?.(e => console.error('Email error', e));

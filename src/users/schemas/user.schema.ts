@@ -59,6 +59,9 @@ export class User {
   @Prop({ default: false })
   freeTrialUsed: boolean;
 
+  @Prop({ default: '' })
+  referralCode?: string;
+
   @Prop()
   resetPasswordToken?: string;
 

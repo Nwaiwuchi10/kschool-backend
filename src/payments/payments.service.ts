@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { AffiliatesService } from '../affiliates/affiliates.service';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -13,6 +14,7 @@ export class PaymentsService {
   constructor(
     private configService: ConfigService,
     private subscriptionsService: SubscriptionsService,
+    private affiliatesService: AffiliatesService,
   ) {
     this.secretKey = (
       this.configService.get<string>('PAYSTACK_SECRET_KEY') ||
@@ -162,6 +164,11 @@ export class PaymentsService {
       targetClassLevel,
     );
 
+    // Automatically credit affiliate commission if this student was referred
+    await this.affiliatesService
+      .recordSubscriptionPayment(userId, verifiedAmount, reference)
+      .catch((e) => this.logger.warn(`Affiliate commission hook notice: ${e.message}`));
+
     return {
       success: true,
       message: 'Payment verified and annual subscription activated successfully via Paystack!',
@@ -210,6 +217,9 @@ export class PaymentsService {
           'paystack',
           classLevel,
         );
+        await this.affiliatesService
+          .recordSubscriptionPayment(userId, amountInNaira, reference)
+          .catch((e) => this.logger.warn(`Affiliate webhook commission notice: ${e.message}`));
       }
     }
 

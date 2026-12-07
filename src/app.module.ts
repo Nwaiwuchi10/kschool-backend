@@ -23,6 +23,7 @@ import { ClassesModule } from './classes/classes.module';
 import { TtsModule } from './tts/tts.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { AiGeneratorModule } from './ai-generator/ai-generator.module';
+import { AffiliatesModule } from './affiliates/affiliates.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { AiGeneratorModule } from './ai-generator/ai-generator.module';
     TtsModule,
     DashboardModule,
     AiGeneratorModule,
+    AffiliatesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

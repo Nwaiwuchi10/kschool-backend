@@ -6,12 +6,14 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
 import { MailModule } from '../mail/mail.module';
+import { AffiliatesModule } from '../affiliates/affiliates.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
   imports: [
     UsersModule,
     MailModule,
+    AffiliatesModule,
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],

@@ -64,6 +64,11 @@ export class CreateUserDto {
   @IsEnum(UserRole)
   @IsOptional()
   role?: UserRole;
+
+  @ApiProperty({ example: 'SKMDU', required: false })
+  @IsString()
+  @IsOptional()
+  referralCode?: string;
 }
 
 export class UpdateUserDto extends PartialType(CreateUserDto) {}
