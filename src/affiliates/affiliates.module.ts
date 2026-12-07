@@ -8,6 +8,7 @@ import { Affiliate, AffiliateSchema } from './schemas/affiliate.schema';
 import { AffiliateReferral, AffiliateReferralSchema } from './schemas/affiliate-referral.schema';
 import { AffiliateCommission, AffiliateCommissionSchema } from './schemas/affiliate-commission.schema';
 import { AffiliateWithdrawal, AffiliateWithdrawalSchema } from './schemas/affiliate-withdrawal.schema';
+import { User, UserSchema } from '../users/schemas/user.schema';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { AffiliateWithdrawal, AffiliateWithdrawalSchema } from './schemas/affili
       { name: AffiliateReferral.name, schema: AffiliateReferralSchema },
       { name: AffiliateCommission.name, schema: AffiliateCommissionSchema },
       { name: AffiliateWithdrawal.name, schema: AffiliateWithdrawalSchema },
+      { name: User.name, schema: UserSchema },
     ]),
     JwtModule.registerAsync({
       imports: [ConfigModule],

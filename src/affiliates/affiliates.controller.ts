@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -199,6 +200,38 @@ export class AffiliatesController {
   @ApiOperation({ summary: 'Admin overview of all affiliates, referrals, commissions, and withdrawal requests' })
   getAdminOverview() {
     return this.affiliatesService.getAdminOverview();
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/managers')
+  @ApiOperation({ summary: 'List assigned Affiliate Managers and assignable staff' })
+  getAffiliateManagers() {
+    return this.affiliatesService.getAffiliateManagers();
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('admin/managers')
+  @ApiOperation({ summary: 'Create or assign an Affiliate Manager to manage the affiliate flow' })
+  assignAffiliateManager(@Body() body: any) {
+    return this.affiliatesService.assignAffiliateManager(body);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Delete('admin/managers/:id')
+  @ApiOperation({ summary: 'Revoke Affiliate Manager access for a user' })
+  revokeAffiliateManager(@Param('id') id: string) {
+    return this.affiliatesService.revokeAffiliateManager(id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Patch('admin/settings/default-rate')
+  @ApiOperation({ summary: 'Apply a uniform default commission rate across all affiliates (default 10%)' })
+  updateAllDefaultRates(@Body() body: { commissionRate: number }) {
+    return this.affiliatesService.updateAllDefaultRates(body.commissionRate);
   }
 
   @ApiBearerAuth()

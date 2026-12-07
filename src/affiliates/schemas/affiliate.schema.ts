@@ -131,7 +131,7 @@ export class Affiliate {
   approvalStatus: AffiliateApprovalStatus;
 
   @Prop({ default: 10 })
-  commissionRate: number; // 10 for individual, 15 for school
+  commissionRate: number; // 10% standard rate for both individual and school affiliates
 
   @Prop({ type: AffiliateBankDetails, default: () => ({}) })
   bankDetails: AffiliateBankDetails;

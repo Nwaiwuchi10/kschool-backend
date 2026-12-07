@@ -7,6 +7,7 @@ export enum UserRole {
   STUDENT = 'student',
   ADMIN = 'admin',
   TEACHER = 'teacher',
+  AFFILIATE_MANAGER = 'affiliate_manager',
 }
 
 @Schema({ timestamps: true })

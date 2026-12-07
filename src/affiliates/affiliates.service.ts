@@ -19,6 +19,7 @@ import {
 import { AffiliateReferral, AffiliateReferralDocument } from './schemas/affiliate-referral.schema';
 import { AffiliateCommission, AffiliateCommissionDocument } from './schemas/affiliate-commission.schema';
 import { AffiliateWithdrawal, AffiliateWithdrawalDocument } from './schemas/affiliate-withdrawal.schema';
+import { User, UserDocument, UserRole } from '../users/schemas/user.schema';
 
 const MIN_WITHDRAWAL_AMOUNT = 10000;
 
@@ -31,6 +32,7 @@ export class AffiliatesService {
     @InjectModel(AffiliateReferral.name) private referralModel: Model<AffiliateReferralDocument>,
     @InjectModel(AffiliateCommission.name) private commissionModel: Model<AffiliateCommissionDocument>,
     @InjectModel(AffiliateWithdrawal.name) private withdrawalModel: Model<AffiliateWithdrawalDocument>,
+    @InjectModel(User.name) private userModel: Model<UserDocument>,
     private jwtService: JwtService,
   ) {}
 
@@ -119,7 +121,7 @@ export class AffiliatesService {
     const hashedPassword = await bcrypt.hash(password, 10);
     const affiliateId = await this.generateAffiliateId();
     const referralCode = await this.generateUniqueReferralCode();
-    const commissionRate = affiliateType === AffiliateType.SCHOOL ? 15 : 10;
+    const commissionRate = 10;
 
     // Optional referring affiliate code
     let referredByAffiliate: Types.ObjectId | undefined;
@@ -756,7 +758,7 @@ export class AffiliatesService {
       const affiliate = await this.affiliateModel.findById(referral.affiliate);
       if (!affiliate) return null;
 
-      const rate = affiliate.commissionRate || (affiliate.affiliateType === AffiliateType.SCHOOL ? 15 : 10);
+      const rate = affiliate.commissionRate || 10;
       const commissionEarned = Math.round((amountPaid * rate) / 100);
 
       const commission = await this.commissionModel.create({
@@ -856,17 +858,74 @@ export class AffiliatesService {
       0,
     );
 
+    // Commission breakdown by status
+    const commissionBreakdown = {
+      total: totalCommissionsEarned,
+      pending: commissions
+        .filter((c: any) => c.status === 'Pending')
+        .reduce((s: number, c: any) => s + (c.commissionEarned || 0), 0),
+      approved: commissions
+        .filter((c: any) => c.status === 'Approved')
+        .reduce((s: number, c: any) => s + (c.commissionEarned || 0), 0),
+      paid: commissions
+        .filter((c: any) => c.status === 'Paid')
+        .reduce((s: number, c: any) => s + (c.commissionEarned || 0), 0),
+      reversed: commissions
+        .filter((c: any) => c.status === 'Reversed')
+        .reduce((s: number, c: any) => s + (c.commissionEarned || 0), 0),
+    };
+
+    // 6-month Monthly Performance series (Registrations, Successful Paid Referrals, Commissions)
+    const now = new Date();
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthlyPerformance: {
+      month: string;
+      year: number;
+      registrations: number;
+      successfulReferrals: number;
+      commissions: number;
+    }[] = [];
+
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const m = d.getMonth();
+      const y = d.getFullYear();
+
+      const monthRefs = referrals.filter((r: any) => {
+        const dt = new Date(r.createdAt);
+        return dt.getMonth() === m && dt.getFullYear() === y;
+      });
+      const monthComms = commissions.filter((c: any) => {
+        const dt = new Date(c.createdAt);
+        return dt.getMonth() === m && dt.getFullYear() === y && c.status !== 'Reversed';
+      });
+
+      monthlyPerformance.push({
+        month: monthNames[m],
+        year: y,
+        registrations: monthRefs.length,
+        successfulReferrals: monthRefs.filter((r: any) => r.paymentStatus === 'Paid').length,
+        commissions: monthComms.reduce((s: number, c: any) => s + (c.commissionEarned || 0), 0),
+      });
+    }
+
     return {
       summary: {
         totalAffiliates: affiliates.length,
+        pendingApplications: affiliates.filter((a: any) => a.approvalStatus === 'Pending').length,
+        approvedAffiliates: affiliates.filter((a: any) => a.approvalStatus === 'Approved').length,
         individualAffiliates: affiliates.filter((a: any) => a.affiliateType === 'individual').length,
         schoolAffiliates: affiliates.filter((a: any) => a.affiliateType === 'school').length,
         totalReferrals: referrals.length,
+        successfulPaidReferrals: referrals.filter((r: any) => r.paymentStatus === 'Paid').length,
         totalCommissionsEarned,
         totalPaidOut,
         pendingWithdrawalsCount,
         pendingWithdrawalsAmount,
+        defaultCommissionRate: 10,
       },
+      commissionBreakdown,
+      monthlyPerformance,
       affiliates: affiliateRows,
       withdrawals,
       referrals,
@@ -959,5 +1018,151 @@ export class AffiliatesService {
       await this.referralModel.findByIdAndUpdate(comm.referral, { commissionStatus: body.status });
     }
     return { message: `Commission updated to ${body.status}.`, commission: comm };
+  }
+
+  /**
+   * AFFILIATE MANAGER ASSIGNMENT (Admin assigns managers dedicated to the Affiliate flow)
+   */
+  async getAffiliateManagers() {
+    const [managers, assignableStaff] = await Promise.all([
+      this.userModel
+        .find({
+          $or: [
+            { role: UserRole.AFFILIATE_MANAGER },
+            { permissions: 'affiliates' },
+          ],
+        })
+        .sort({ createdAt: -1 })
+        .lean(),
+      this.userModel
+        .find({
+          role: UserRole.TEACHER,
+          permissions: { $ne: 'affiliates' },
+        })
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
+
+    const sanitize = (u: any) => ({
+      _id: u._id,
+      firstName: u.firstName,
+      lastName: u.lastName,
+      fullName: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+      email: u.email,
+      phoneNumber: u.phoneNumber || '',
+      role: u.role,
+      permissions: u.permissions || [],
+      createdAt: u.createdAt,
+    });
+
+    return {
+      managers: managers.map(sanitize),
+      assignableStaff: assignableStaff.map(sanitize),
+    };
+  }
+
+  async assignAffiliateManager(body: {
+    userId?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phoneNumber?: string;
+    password?: string;
+  }) {
+    // Mode 1: Assign an existing staff/user by userId
+    if (body.userId) {
+      const existing = await this.userModel.findById(body.userId);
+      if (!existing) throw new NotFoundException('User not found.');
+      const perms = Array.isArray(existing.permissions) ? existing.permissions : [];
+      if (!perms.includes('affiliates')) {
+        existing.permissions = [...perms, 'affiliates'];
+      }
+      if (existing.role === UserRole.STUDENT) {
+        existing.role = UserRole.AFFILIATE_MANAGER;
+      }
+      await existing.save();
+      return {
+        message: `${existing.firstName} ${existing.lastName} has been assigned to manage the Affiliate flow.`,
+        manager: existing.toJSON(),
+      };
+    }
+
+    // Mode 2: Create or promote by email
+    const email = (body.email || '').trim().toLowerCase();
+    const firstName = (body.firstName || '').trim();
+    const lastName = (body.lastName || '').trim();
+    if (!email) {
+      throw new BadRequestException('Email address is required to assign an Affiliate Manager.');
+    }
+
+    const existingByEmail = await this.userModel.findOne({ email });
+    if (existingByEmail) {
+      const perms = Array.isArray(existingByEmail.permissions) ? existingByEmail.permissions : [];
+      if (!perms.includes('affiliates')) {
+        existingByEmail.permissions = [...perms, 'affiliates'];
+      }
+      if (existingByEmail.role !== UserRole.ADMIN) {
+        existingByEmail.role = UserRole.AFFILIATE_MANAGER;
+      }
+      if (body.password && body.password.trim().length >= 6) {
+        existingByEmail.password = await bcrypt.hash(body.password.trim(), 10);
+      }
+      await existingByEmail.save();
+      return {
+        message: `${existingByEmail.firstName} ${existingByEmail.lastName} has been assigned as an Affiliate Manager.`,
+        manager: existingByEmail.toJSON(),
+      };
+    }
+
+    if (!firstName || !lastName) {
+      throw new BadRequestException('First name and last name are required for a new Affiliate Manager.');
+    }
+
+    const rawPassword =
+      body.password && body.password.trim().length >= 6
+        ? body.password.trim()
+        : `KSM-${Math.random().toString(36).slice(2, 8).toUpperCase()}26`;
+    const hashedPassword = await bcrypt.hash(rawPassword, 10);
+
+    const created = await this.userModel.create({
+      firstName,
+      lastName,
+      email,
+      phoneNumber: (body.phoneNumber || '').trim(),
+      password: hashedPassword,
+      role: UserRole.AFFILIATE_MANAGER,
+      permissions: ['affiliates'],
+      school: 'KSCHOOLMATE Affiliate Programme',
+    });
+
+    return {
+      message: `Affiliate Manager ${firstName} ${lastName} created and assigned successfully.`,
+      manager: created.toJSON(),
+      temporaryPassword: rawPassword,
+    };
+  }
+
+  async revokeAffiliateManager(userId: string) {
+    const user = await this.userModel.findById(userId);
+    if (!user) throw new NotFoundException('Manager not found.');
+
+    user.permissions = (user.permissions || []).filter((p) => p !== 'affiliates');
+    if (user.role === UserRole.AFFILIATE_MANAGER) {
+      user.role = UserRole.TEACHER;
+    }
+    await user.save();
+    return {
+      message: `Affiliate management access revoked for ${user.firstName} ${user.lastName}.`,
+    };
+  }
+
+  async updateAllDefaultRates(commissionRate: number) {
+    const rate = Math.max(0, Math.min(100, Number(commissionRate)));
+    if (isNaN(rate)) throw new BadRequestException('Invalid commission rate.');
+    await this.affiliateModel.updateMany({}, { $set: { commissionRate: rate } });
+    return {
+      message: `Updated all affiliate commission rates to ${rate}%.`,
+      commissionRate: rate,
+    };
   }
 }
