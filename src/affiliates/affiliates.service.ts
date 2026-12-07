@@ -443,7 +443,7 @@ export class AffiliatesService {
     let totalWithdrawn = 0;
     for (const w of withdrawals) {
       if (w.status === 'Paid') totalWithdrawn += w.amount;
-      else if (w.status === 'Pending' || w.status === 'Processing') {
+      else if (w.status === 'Pending' || w.status === 'Approved' || w.status === 'Processing') {
         pendingOrProcessingWithdrawals += w.amount;
       }
     }
@@ -847,9 +847,14 @@ export class AffiliatesService {
     const totalPaidOut = withdrawals
       .filter((w: any) => w.status === 'Paid')
       .reduce((sum: number, w: any) => sum + (w.amount || 0), 0);
-    const pendingWithdrawalsCount = withdrawals.filter(
-      (w: any) => w.status === 'Pending' || w.status === 'Processing',
-    ).length;
+    const pendingWithdrawals = withdrawals.filter(
+      (w: any) => w.status === 'Pending' || w.status === 'Approved' || w.status === 'Processing',
+    );
+    const pendingWithdrawalsCount = pendingWithdrawals.length;
+    const pendingWithdrawalsAmount = pendingWithdrawals.reduce(
+      (sum: number, w: any) => sum + (w.amount || 0),
+      0,
+    );
 
     return {
       summary: {
@@ -860,6 +865,7 @@ export class AffiliatesService {
         totalCommissionsEarned,
         totalPaidOut,
         pendingWithdrawalsCount,
+        pendingWithdrawalsAmount,
       },
       affiliates: affiliateRows,
       withdrawals,
@@ -890,7 +896,11 @@ export class AffiliatesService {
 
   async adminUpdateWithdrawal(
     withdrawalId: string,
-    body: { status: 'Pending' | 'Processing' | 'Paid' | 'Rejected'; adminNote?: string },
+    body: {
+      status: 'Pending' | 'Approved' | 'Processing' | 'Paid' | 'Rejected';
+      adminNote?: string;
+      paymentReference?: string;
+    },
   ) {
     const withdrawal = await this.withdrawalModel.findById(withdrawalId);
     if (!withdrawal) throw new NotFoundException('Withdrawal request not found.');
@@ -900,7 +910,16 @@ export class AffiliatesService {
     if (body.adminNote !== undefined) {
       withdrawal.adminNote = body.adminNote;
     }
+    if (body.paymentReference !== undefined) {
+      withdrawal.paymentReference = body.paymentReference.trim();
+    }
+    if (body.status === 'Approved' && !withdrawal.approvedAt) {
+      withdrawal.approvedAt = new Date();
+    }
     if (body.status === 'Paid' || body.status === 'Rejected') {
+      if (body.status === 'Paid' && !withdrawal.approvedAt) {
+        withdrawal.approvedAt = new Date();
+      }
       withdrawal.processedAt = new Date();
     }
     await withdrawal.save();

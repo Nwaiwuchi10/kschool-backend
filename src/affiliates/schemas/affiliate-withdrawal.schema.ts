@@ -24,13 +24,22 @@ export class AffiliateWithdrawal {
   accountNumber: string;
 
   @Prop({
-    enum: ['Pending', 'Processing', 'Paid', 'Rejected'],
+    enum: ['Pending', 'Approved', 'Processing', 'Paid', 'Rejected'],
     default: 'Pending',
   })
-  status: 'Pending' | 'Processing' | 'Paid' | 'Rejected';
+  status: 'Pending' | 'Approved' | 'Processing' | 'Paid' | 'Rejected';
+
+  @Prop({ default: 'Manual Bank Transfer' })
+  payoutMethod?: string;
+
+  @Prop({ default: '' })
+  paymentReference?: string;
 
   @Prop({ default: '' })
   adminNote?: string;
+
+  @Prop()
+  approvedAt?: Date;
 
   @Prop()
   processedAt?: Date;
